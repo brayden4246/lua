@@ -1,0 +1,472 @@
+-- FULL Biscuit.gg Script (WalkSpeed, Fly, Spinbot V2, AutoPerfect, AutoGuard, ShrinkHitbox, ESP, Custom Background)
+-- Services
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local CoreGui = game:GetService("CoreGui")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local Lighting = game:GetService("Lighting")
+
+-- Save original Lighting values
+local originalLighting = {
+    Ambient = Lighting.Ambient,
+    OutdoorAmbient = Lighting.OutdoorAmbient,
+    FogColor = Lighting.FogColor
+}
+
+-- Libraries
+local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/Perfectionsthegoat/hexui/main/goated"))()
+local ThemeManager = loadstring(game:HttpGet("https://raw.githubusercontent.com/Perfectionsthegoat/hexui/main/part2"))()
+local SaveManager = loadstring(game:HttpGet("https://raw.githubusercontent.com/violin-suzutsuki/LinoriaLib/refs/heads/main/addons/SaveManager.lua"))()
+
+-- Window
+local Window = Library:CreateWindow({
+    Title = 'Biscuit.gg By DrakoHub | .gg/DrakoHub',
+    Center = true,
+    AutoShow = true,
+    TabPadding = 8,
+    MenuFadeTime = 0.2,
+})
+
+-- Tabs
+local Tabs = {
+    Main = Window:AddTab('Main'),
+    Movement = Window:AddTab('Movement'),
+    ['UI Settings'] = Window:AddTab('UI Settings'),
+}
+
+-- Variables
+local defaultSpeed = 16
+local currentSpeed = 300
+local isSpeedEnabled = false
+local autoPerfectEnabled = false
+local autoGuardEnabled = false
+local holdTime = 0.379
+local cooldown = 0.379
+local followDistance = 3
+local isRainbowUI = true
+local spinEnabled = false
+local spinSpeed = 30
+local shrinkHitboxEnabled = false
+local originalSizes = {}
+
+-- Fly variables
+local flyEnabled = false
+local flySpeed = 50
+local flyUpKey = Enum.KeyCode.Space
+local flyDownKey = Enum.KeyCode.LeftControl
+
+-- Spinbot V2 variables
+local spinV2Enabled = false
+local spinV2Speed = 30
+local orbitDistance = 3
+
+--======================
+-- UI Elements
+--======================
+-- WalkSpeed
+local MovementGroup = Tabs.Movement:AddLeftGroupbox('WalkSpeed')
+local WalkSpeedToggle = MovementGroup:AddToggle('WalkSpeedToggle', {Text='Enable WalkSpeed', Default=false})
+local WalkSpeedSlider = MovementGroup:AddSlider('WalkSpeedSlider', {Text='WalkSpeed', Default=300, Min=16, Max=300, Rounding=0})
+
+-- Fly
+local FlyGroup = Tabs.Movement:AddLeftGroupbox('Fly')
+local FlyToggle = FlyGroup:AddToggle('FlyToggle', {Text='Enable Fly', Default=false})
+local FlySlider = FlyGroup:AddSlider('FlySlider', {Text='Fly Speed', Default=50, Min=10, Max=300, Rounding=1})
+
+-- Spinbot & Shrink Hitbox
+local SpinGroup = Tabs.Movement:AddLeftGroupbox('Spinbot')
+local SpinToggle = SpinGroup:AddToggle('SpinToggle', {Text='Spinbot', Default=false})
+local SpinSlider = SpinGroup:AddSlider('SpinSpeedSlider', {Text='Spin Speed', Default=30, Min=1, Max=100, Rounding=0})
+local ShrinkHitboxToggle = SpinGroup:AddToggle('ShrinkHitboxToggle', {Text='Shrink Hitbox', Default=false})
+
+-- Spinbot V2
+local SpinV2Toggle = SpinGroup:AddToggle('SpinV2Toggle', {Text='Spinbot V2', Default=false})
+local SpinV2Slider = SpinGroup:AddSlider('SpinV2SpeedSlider', {Text='Spin V2 Speed', Default=30, Min=1, Max=100, Rounding=0})
+local OrbitDistanceSlider = SpinGroup:AddSlider('OrbitDistanceSlider', {Text='Orbit Distance', Default=3, Min=1, Max=10, Rounding=1})
+
+-- AutoPerfect
+local MainGroup = Tabs.Main:AddLeftGroupbox('Biscuits Silent Perfect Mobile')
+local AutoPerfectToggle = MainGroup:AddToggle('AutoPerfectToggle', {Text='Auto Perfect', Default=false})
+
+-- AutoGuard
+local GuardGroup = Tabs.Main:AddLeftGroupbox('Biscuits Auto Guard')
+local AutoGuardToggle = GuardGroup:AddToggle('AutoGuardToggle', {Text='Auto Guard', Default=false})
+
+-- ESP
+local ESPGroup = Tabs.Main:AddLeftGroupbox('ESP')
+local ESPToggle = ESPGroup:AddToggle('ESPToggle', {Text='ESP (Snapline + Skeleton + Hitbox + Nametag)', Default=false})
+
+-- UI Settings
+local UISettingsGroup = Tabs['UI Settings']:AddLeftGroupbox('UI Customization')
+local RainbowToggle = UISettingsGroup:AddToggle('RainbowUIToggle', {Text='Rainbow UI', Default=true})
+
+-- Invisible
+local InvisGroup = Tabs.Main:AddLeftGroupbox('Invisible')
+local InvisToggle = InvisGroup:AddToggle('InvisToggle', {Text='Enable Invisible', Default=false})
+
+
+-- Custom Background
+local BackgroundGroup = Tabs.Main:AddRightGroupbox("Custom Background Colors")
+local backgroundOptions = {
+    ["Default"] = "DEFAULT",
+    ["Red"] = Color3.fromRGB(255, 0, 0),
+    ["Green"] = Color3.fromRGB(0, 255, 0),
+    ["Blue"] = Color3.fromRGB(0, 0, 255),
+    ["Cherry Blossom"] = Color3.fromRGB(255, 182, 193),
+    ["Rainbow"] = "RAINBOW",
+}
+local BackgroundDropdown = BackgroundGroup:AddDropdown("BackgroundDropdown", {
+    Values = {"Default", "Red", "Green", "Blue", "Cherry Blossom", "Rainbow"},
+    Default = "Default",
+    Multi = false,
+    Text = "Background Color"
+})
+local currentBackground = "Default"
+local rainbowHue = 0
+BackgroundDropdown:OnChanged(function(val) currentBackground = val end)
+
+--======================
+-- WalkSpeed Logic
+--======================
+WalkSpeedToggle:OnChanged(function(val) isSpeedEnabled = val end)
+WalkSpeedSlider:OnChanged(function(val) currentSpeed = val end)
+RunService.Heartbeat:Connect(function()
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+        LocalPlayer.Character.Humanoid.WalkSpeed = isSpeedEnabled and currentSpeed or defaultSpeed
+    end
+end)
+LocalPlayer.CharacterAdded:Connect(function(character)
+    character:WaitForChild("Humanoid")
+end)
+
+--======================
+-- Fly Logic
+--======================
+FlyToggle:OnChanged(function(val) flyEnabled = val end)
+FlySlider:OnChanged(function(val) flySpeed = val end)
+RunService.RenderStepped:Connect(function()
+    if flyEnabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+        local hrp = LocalPlayer.Character.HumanoidRootPart
+        local dir = Vector3.new()
+        if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir += Camera.CFrame.LookVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir -= Camera.CFrame.LookVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir -= Camera.CFrame.RightVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir += Camera.CFrame.RightVector end
+        if UserInputService:IsKeyDown(flyUpKey) then dir += Vector3.new(0,1,0) end
+        if UserInputService:IsKeyDown(flyDownKey) then dir -= Vector3.new(0,1,0) end
+        hrp.Velocity = dir.Magnitude>0 and dir.Unit*flySpeed or Vector3.new(0,0,0)
+    end
+end)
+
+--======================
+-- Helper Functions
+--======================
+local function getPartSafe(character, nameList)
+    for _, n in ipairs(nameList) do
+        local part = character:FindFirstChild(n)
+        if part then return part end
+    end
+    return nil
+end
+
+local function getNearestPlayer()
+    local nearest, minDist = nil, math.huge
+    if not LocalPlayer.Character or not LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then return nil end
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("HumanoidRootPart") and p.Character:FindFirstChild("Humanoid") and p.Character.Humanoid.Health>0 then
+            local dist = (LocalPlayer.Character.HumanoidRootPart.Position - p.Character.HumanoidRootPart.Position).Magnitude
+            if dist < minDist then nearest, minDist = p, dist end
+        end
+    end
+    return nearest
+end
+
+local function moveInFront(target)
+    if not LocalPlayer.Character or not LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then return end
+    if not target.Character then return end
+    local root = LocalPlayer.Character.HumanoidRootPart
+    local targetHead = target.Character:FindFirstChild("Head")
+    if not targetHead then return end
+    local dir = (targetHead.Position - root.Position)
+    if dir.Magnitude == 0 then return end
+    local frontPos = targetHead.Position + dir.Unit*followDistance
+    local humanoid = LocalPlayer.Character:FindFirstChild("Humanoid")
+    if humanoid then humanoid:MoveTo(frontPos) end
+end
+
+--======================
+-- AutoGuard Logic
+--======================
+AutoGuardToggle:OnChanged(function(val) autoGuardEnabled = val end)
+RunService.RenderStepped:Connect(function()
+    if autoGuardEnabled then
+        local target = getNearestPlayer()
+        if target then moveInFront(target) end
+    end
+end)
+
+--======================
+-- AutoPerfect Logic
+--======================
+AutoPerfectToggle:OnChanged(function(val) autoPerfectEnabled = val end)
+spawn(function()
+    while true do
+        task.wait(0.01)
+        if autoPerfectEnabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Ball") then
+            local ball = LocalPlayer.Character.Ball
+            if ball.Position.Y > 5 and ball.Velocity.Y < 0 then
+                local success, VIM = pcall(function() return game:GetService("VirtualInputManager") end)
+                if success and VIM then
+                    VIM:SendKeyEvent(true, Enum.KeyCode.E, false, game)
+                    repeat task.wait() until not autoPerfectEnabled or not LocalPlayer.Character or not LocalPlayer.Character:FindFirstChild("Ball") or LocalPlayer.Character.Ball.Velocity.Y >= 0
+                    VIM:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+                end
+            end
+        end
+    end
+end)
+
+--======================
+-- Spinbot Logic
+--======================
+SpinToggle:OnChanged(function(val) spinEnabled = val end)
+SpinSlider:OnChanged(function(val) spinSpeed = val end)
+RunService.RenderStepped:Connect(function()
+    if spinEnabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+        local hrp = LocalPlayer.Character.HumanoidRootPart
+        hrp.CFrame = hrp.CFrame * CFrame.Angles(0, math.rad(spinSpeed), 0)
+    end
+end)
+
+--======================
+-- Spinbot V2 (Orbit)
+--======================
+SpinV2Toggle:OnChanged(function(val) spinV2Enabled = val end)
+SpinV2Slider:OnChanged(function(val) spinV2Speed = val end)
+OrbitDistanceSlider:OnChanged(function(val) orbitDistance = val end)
+RunService.RenderStepped:Connect(function()
+    if spinV2Enabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+        local target = getNearestPlayer()
+        local hrp = LocalPlayer.Character.HumanoidRootPart
+        if target and target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
+            local tp = target.Character.HumanoidRootPart.Position
+            local angle = tick()*spinV2Speed
+            hrp.CFrame = CFrame.new(tp + Vector3.new(math.cos(angle)*orbitDistance,0,math.sin(angle)*orbitDistance), tp)
+        end
+    end
+end)
+
+--======================
+-- Shrink Hitbox
+--======================
+ShrinkHitboxToggle:OnChanged(function(val)
+    shrinkHitboxEnabled = val
+    if not LocalPlayer.Character then return end
+    if val then
+        for _, part in ipairs(LocalPlayer.Character:GetChildren()) do
+            if part:IsA("BasePart") and part.Name~="HumanoidRootPart" then
+                originalSizes[part] = part.Size
+                pcall(function() part.Size = part.Size*Vector3.new(0.5,0.5,0.5) end)
+            end
+        end
+    else
+        for part,size in pairs(originalSizes) do
+            if part and part.Parent then pcall(function() part.Size = size end) end
+        end
+        originalSizes = {}
+    end
+end)
+
+--======================
+-- ESP Logic (Fully Merged)
+--======================
+local DrawingAvailable = type(Drawing) == "table"
+local espData = {}
+local espEnabled = false
+
+local function clearPlayerESP(player)
+    local d = espData[player]
+    if not d then return end
+    if DrawingAvailable then
+        for _, obj in pairs(d) do
+            if type(obj) == "table" then
+                for _, line in pairs(obj) do pcall(function() line:Remove() end) end
+            else
+                pcall(function() obj:Remove() end)
+            end
+        end
+    else
+        if d.bb then d.bb:Destroy() end
+    end
+    espData[player] = nil
+end
+
+local function createPlayerESP(player)
+    if espData[player] then return espData[player] end
+    local d = {}
+    if DrawingAvailable then
+        d.snap = Drawing.new("Line")
+        d.snap.Color = Color3.new(1,1,1)
+        d.snap.Thickness = 1
+        d.snap.Transparency = 1
+
+        d.skel = {}
+        for i=1,15 do
+            local ln = Drawing.new("Line")
+            ln.Color = Color3.new(1,1,1)
+            ln.Thickness = 1
+            ln.Transparency = 1
+            table.insert(d.skel, ln)
+        end
+
+        d.hit = {}
+        for i=1,4 do
+            local ln = Drawing.new("Line")
+            ln.Color = Color3.new(1,1,1)
+            ln.Thickness = 1
+            ln.Transparency = 1
+            table.insert(d.hit, ln)
+        end
+
+        d.name = Drawing.new("Text")
+        d.name.Color = Color3.new(1,1,1)
+        d.name.Size = 14
+        d.name.Center = true
+        d.name.Outline = true
+        d.name.Visible = true
+    else
+        local bb = Instance.new("BillboardGui")
+        bb.Name = "BiscuitNametag"
+        bb.Size = UDim2.new(0,100,0,40)
+        bb.AlwaysOnTop = true
+        local txt = Instance.new("TextLabel", bb)
+        txt.BackgroundTransparency = 1
+        txt.Size = UDim2.new(1,0,1,0)
+        txt.TextColor3 = Color3.new(1,1,1)
+        espData[player] = {bb = bb, txt = txt}
+        return espData[player]
+    end
+    espData[player] = d
+    return d
+end
+
+local function worldToScreenVec3(pos)
+    local p, onScreen = Camera:WorldToViewportPoint(pos)
+    return Vector2.new(p.X,p.Y), onScreen
+end
+
+RunService.RenderStepped:Connect(function()
+    if not espEnabled then return end
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") and player.Character:FindFirstChild("Humanoid") and player.Character.Humanoid.Health > 0 then
+            local esp = createPlayerESP(player)
+            local hrp = player.Character.HumanoidRootPart
+
+            if DrawingAvailable then
+                local screenPos, onScreen = worldToScreenVec3(hrp.Position)
+                esp.snap.From = Vector2.new(Camera.ViewportSize.X/2, Camera.ViewportSize.Y)
+                esp.snap.To = screenPos
+                esp.snap.Visible = onScreen
+
+                esp.name.Position = screenPos + Vector2.new(0,-50)
+                esp.name.Text = player.Name
+                esp.name.Visible = onScreen
+
+                local size = Vector3.new(2,3,1)
+                local corners = {
+                    hrp.Position + Vector3.new(-size.X/2,size.Y/2,-size.Z/2),
+                    hrp.Position + Vector3.new(size.X/2,size.Y/2,-size.Z/2),
+                    hrp.Position + Vector3.new(size.X/2,-size.Y/2,-size.Z/2),
+                    hrp.Position + Vector3.new(-size.X/2,-size.Y/2,-size.Z/2),
+                }
+                for i=1,4 do
+                    local p1, on1 = worldToScreenVec3(corners[i])
+                    local p2, on2 = worldToScreenVec3(corners[i%4+1])
+                    esp.hit[i].From = p1
+                    esp.hit[i].To = p2
+                    esp.hit[i].Visible = on1 and on2
+                end
+
+                local head = player.Character:FindFirstChild("Head")
+                if head then
+                    local topPos, onTop = worldToScreenVec3(head.Position)
+                    local bottomPos, onBot = worldToScreenVec3(hrp.Position)
+                    esp.skel[1].From = bottomPos
+                    esp.skel[1].To = topPos
+                    esp.skel[1].Visible = onTop and onBot
+                end
+            else
+                esp.bb.Adornee = hrp
+                esp.bb.Parent = CoreGui
+                esp.txt.Text = player.Name
+            end
+        else
+            clearPlayerESP(player)
+        end
+    end
+end)
+
+ESPToggle:OnChanged(function(val)
+    espEnabled = val
+    if not val then
+        for p,_ in pairs(espData) do clearPlayerESP(p) end
+        espData = {}
+    end
+end)
+
+--======================
+-- Rainbow UI / Background Logic
+--======================
+RunService.RenderStepped:Connect(function()
+    if currentBackground == "RAINBOW" then
+        rainbowHue = (rainbowHue + 0.005)%1
+        Lighting.Ambient = Color3.fromHSV(rainbowHue,1,1)
+        Lighting.OutdoorAmbient = Color3.fromHSV((rainbowHue+0.5)%1,1,1)
+        Lighting.FogColor = Color3.fromHSV(rainbowHue,1,1)
+    elseif backgroundOptions[currentBackground] == "DEFAULT" then
+        -- Reset to real default values
+        Lighting.Ambient = originalLighting.Ambient
+        Lighting.OutdoorAmbient = originalLighting.OutdoorAmbient
+        Lighting.FogColor = originalLighting.FogColor
+    elseif backgroundOptions[currentBackground] then
+        local col = backgroundOptions[currentBackground]
+        Lighting.Ambient = col
+        Lighting.OutdoorAmbient = col
+        Lighting.FogColor = col
+    end
+end)
+
+-- Rainbow UI toggle
+RainbowToggle:OnChanged(function(val) isRainbowUI = val end)
+RunService.RenderStepped:Connect(function()
+    if isRainbowUI then
+        rainbowHue = (rainbowHue + 0.005)%1
+        local col = Color3.fromHSV(rainbowHue,1,1)
+        Library.AccentColor = col
+    end
+end)
+
+--======================
+-- Invisible Logic
+--======================
+InvisToggle:OnChanged(function(val)
+    invisibleEnabled = val
+    if invisibleEnabled then
+        loadstring(game:HttpGet("https://rawscripts.net/raw/Universal-Script-Invisible-script-20557"))()
+    end
+end)
+
+
+--======================
+-- Theme & Save Managers
+--======================
+ThemeManager:SetLibrary(Library)
+SaveManager:SetLibrary(Library)
+SaveManager:IgnoreThemeSettings()
+SaveManager:SetIgnoreIndexes({'MenuKeybind'})
+ThemeManager:SetFolder('BiscuitGG')
+SaveManager:SetFolder('BiscuitGG/saves')
+SaveManager:BuildConfigSection(Tabs['UI Settings'])
+ThemeManager:ApplyToTab(Tabs['UI Settings'])
